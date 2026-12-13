@@ -376,7 +376,24 @@ return function(imgui, rkeys)
         return class
     end
 
-    
+    function M.getUserName() 
+        name = sampGetPlayerNickname(getUserId(PLAYER_PED))
+        return name
+    end
+
+    function M.tableLength(table)
+        index = 0
+        for k, v in pairs(table) do
+            index = index + 1
+        end
+        return index
+    end
+
+    function M.tableRemoveKey(table, key)
+        element = table[key]
+        table[key] = nil
+        return element
+    end
 
     return M
 end

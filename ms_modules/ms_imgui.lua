@@ -63,6 +63,19 @@ return function(imgui, config)
 		tfs_shop_w = imgui.new.bool(false),
 		tasks_window = imgui.new.bool(false),
 
+		bank_window = imgui.new.bool(false),
+		card_name_buffer = imgui.new.char[128](),
+		card_new_name_buffer = imgui.new.char[128](),
+		card_number_buffer = imgui.new.char[128](),
+		card_pin_buffer = imgui.new.char[128](),
+		top_up_phone_money = imgui.new.int(5000),
+		card_withdraw_money = imgui.new.int(0),
+		card_put_money = imgui.new.int(0),
+		tb_bussiness_withdraw_state = imgui.new.bool(false),
+		bussiness_withdraw_v = imgui.new.int(0),
+		transaction_money_buffer = imgui.new.int(0),
+		bank_charity_buffer = imgui.new.int(0),
+		
 		phone_task_helper_window = imgui.new.bool(false),
 		pth_sms_text = imgui.new.char[64](),
 
@@ -78,15 +91,19 @@ return function(imgui, config)
 		fire_end_w = imgui.new.bool(false),
 		demo_window = imgui.new.bool(false),
 		binder = imgui.new.bool(false),
+		landinfo = imgui.new.bool(false),
+		current_weather_w = imgui.new.bool(false),
 		tb_auto_recolor = imgui.new.bool(config.main.auto_recolor),
 		tglLandChecker = imgui.new.bool(config.main.land_checker),
 		tglBetterId = imgui.new.bool(config.main.better_id),
 		tglClearOnline = imgui.new.bool(config.main.clear_online),
 		tglAutoFill = imgui.new.bool(config.main.auto_fill),
 		tglAutoSecret = imgui.new.bool(config.main.auto_secret),
+		tglDynamicWeather = imgui.new.bool(config.main.dynamic_weather),
 		tglFireInformer = imgui.new.bool(config.main.fire_informer),
 		tglTimeInformer = imgui.new.bool(config.main.time_informer),
 		tglBankMoney = imgui.new.bool(config.main.bank_money),
+		dynamic_weather_interval = imgui.new.int(config.main.dynamic_weather_interval),
 		auto_fill_litres = imgui.new.int(config.main.auto_fill_count),
 		crit_fuel_level = imgui.new.int(config.main.crit_fuel),
 		auto_fill_full = imgui.new.bool(config.main.auto_fill_full),
@@ -278,7 +295,7 @@ return function(imgui, config)
 
 				local draw = imgui.GetWindowDrawList()
 				local posa = imgui.GetCursorScreenPos()
-				print(posa.x, posa.y)
+				
 				draw:AddRectFilled(imgui.ImVec2(posa.x, posa.y), imgui.ImVec2(posa.x + 170, posa.y + 35), imgui.GetColorU32(imgui.ImVec4(0.97, 0.69, 0.2, 1.0)), 6, imgui.ImDrawCornerFlags_TopLeft + imgui.ImDrawCornerFlags_BotRight)
 				imgui.PushFont(fonts_array[24])
 				local t_size = imgui.CalcTextSize("MSS")
@@ -349,32 +366,89 @@ return function(imgui, config)
 				parent_draw:AddLine(imgui.ImVec2(window_pos.x + 187, window_pos.y-20), imgui.ImVec2(window_pos.x + 187, window_pos.y + window_size.y), imgui.GetColorU32(imgui.ImVec4(0.35, 0.35, 0.35, 1.0)), 1.0)
 			end,
 
-			DrawStatLine = function(icon, val, max, color, icon_offset_y)
-            local startY = imgui.GetCursorPosY()
-            
-            imgui.SetCursorPosX(15)
-            if icon_offset_y then
-                imgui.SetCursorPosY(startY + icon_offset_y)
-            end
-            TextColoredRGB(icon)
-            
-            imgui.SameLine(40)
-            
-            imgui.SetCursorPosY(startY) 
-            
-            imgui.PushStyleColor(imgui.Col.PlotHistogram, color)
-            imgui.PushStyleColor(imgui.Col.FrameBg, imgui.ImVec4(0.15, 0.15, 0.20, 1.0))
-            imgui.ProgressBar(val / max, imgui.ImVec2(190, 7), "")
-            imgui.PopStyleColor(2)
+			BankCard = function(id, card_data, fonts_array, pin_icon)
+				local width = 200
+				local height = 100
+				local rounding = 8
 
-            imgui.SetCursorPosY(startY + 22) 
-        end,
+				local gray_color = imgui.ImVec4(0.12, 0.12, 0.12, 1.0)
+				local hover_color = imgui.ImVec4(0.18, 0.18, 0.18, 1.0)
+				local gray2 = imgui.ImVec4(0.24, 0.24, 0.24, 1.0)
+				local blue_color = imgui.ImVec4(0, 0.502, 1, 1)
+				local green_color = imgui.ImVec4(0.12, 0.86, 0.18, 1.0)
+				local white_color = imgui.ImVec4(1, 1, 1, 1.0)
+
+				local pos = imgui.GetCursorScreenPos()
+
+				imgui.InvisibleButton(id, imgui.ImVec2(width, height))
+				local hovered = imgui.IsItemHovered()
+				local clicked = imgui.IsItemClicked()
+
+				local draw = imgui.GetWindowDrawList()
+
+				local max_pos = imgui.ImVec2(pos.x + width, pos.y + height)
+
+				-- Background
+				draw:AddRectFilled(pos, max_pos, imgui.GetColorU32(hovered and hover_color or gray_color), rounding)
+
+				-- Border
+				draw:AddRect(pos, max_pos, imgui.GetColorU32(blue_color), rounding, 0, 1.5)
+				
+				local text_color = imgui.GetColorU32(white_color)
+				local money_color = imgui.GetColorU32(green_color)
+				local red = imgui.GetColorU32(imgui.ImVec4(0.961, 0.122, 0.118, 1.0))
+				local main_card_color = imgui.GetColorU32(blue_color)
+				local number_color_bg = imgui.GetColorU32(gray2)
+
+				imgui.PushFont(fonts_array[18])
+				draw:AddText(imgui.ImVec2(pos.x + 12, pos.y + 5), main_card_color, "ADVANCE BANK")
+				imgui.PopFont()
+				draw:AddLine(imgui.ImVec2(pos.x + 2, pos.y + 25), imgui.ImVec2(pos.x + width - 2, pos.y + 23), imgui.GetColorU32(imgui.ImVec4(0.35, 0.35, 0.35, 1.0)), 1.0)
+				draw:AddText(imgui.ImVec2(pos.x + 12, pos.y + 28), (card_data.name == "Основной счёт" and main_card_color or text_color), card_data.name)
+				imgui.PushFont(fonts_array[16])
+				draw:AddRectFilled(imgui.ImVec2(pos.x + 1, pos.y + 48), imgui.ImVec2(pos.x + width - 1, pos.y + 67), (card_data.name == "Основной счёт" and main_card_color or number_color_bg), 0)
+				draw:AddText(imgui.ImVec2(pos.x + 12, pos.y + 50), text_color, card_data.number)
+				imgui.PopFont()
+				draw:AddLine(imgui.ImVec2(pos.x + 2, pos.y + 78), imgui.ImVec2(pos.x + width - 2, pos.y + 78), imgui.GetColorU32(imgui.ImVec4(0.35, 0.35, 0.35, 1.0)), 1.0)
+				draw:AddText(imgui.ImVec2(pos.x + 12, pos.y + 80), money_color, card_data.balance)
+				draw:AddText(imgui.ImVec2(pos.x + 175, pos.y + 81), pin_icon[2] == "MAIN" and number_color_bg or pin_icon[2] and money_color or red, pin_icon[1])
+
+				return clicked
+			end,
+
+			DrawStatLine = function(icon, val, max, color, icon_offset_y)
+				local startY = imgui.GetCursorPosY()
+				
+				imgui.SetCursorPosX(15)
+				if icon_offset_y then
+					imgui.SetCursorPosY(startY + icon_offset_y)
+				end
+				TextColoredRGB(icon)
+				
+				imgui.SameLine(40)
+				
+				imgui.SetCursorPosY(startY) 
+				
+				imgui.PushStyleColor(imgui.Col.PlotHistogram, color)
+				imgui.PushStyleColor(imgui.Col.FrameBg, imgui.ImVec4(0.15, 0.15, 0.20, 1.0))
+				imgui.ProgressBar(val / max, imgui.ImVec2(190, 7), "")
+				imgui.PopStyleColor(2)
+
+				imgui.SetCursorPosY(startY + 22) 
+			end,
 
 			Header = function(title, color, font)
+				local COLORS = {
+					["yellow"] = {hex = "{F9B233}", rgb = imgui.ImVec4(0.97, 0.69, 0.2, 1.0)},
+					["green"] = {hex = "{18e633}", rgb = imgui.ImVec4(0.094, 0.902, 0.2, 1)},
+					["blue"] = {hex = "{0080ff}", rgb = imgui.ImVec4(0, 0.502, 1, 1)},
+				}
 				imgui.PushFont(font)
-        TextColoredRGB(color .. title)
-        imgui.PopFont()
-        imgui.Separator()
+				TextColoredRGB(COLORS[color].hex .. title)
+				imgui.PopFont()
+				imgui.PushStyleColor(imgui.Col.Separator, COLORS[color].rgb)
+				imgui.Separator()
+				imgui.PopStyleColor(1)
 			end
 		},
 	}
