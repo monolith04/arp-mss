@@ -2,7 +2,7 @@ local imgui = require("mimgui.new")
 
 local M = {}
 local notifications = {}
-M.__version = 1
+M.__VERSION = 1
 -- Налаштування карток
 local CARD_WIDTH = 320
 local HEADER_HEIGHT = 30
